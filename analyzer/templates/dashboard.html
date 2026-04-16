@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>M-Pesa Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:     #00c27a;
+      --green-dim: #00c27a22;
+      --red:       #ff4d6d;
+      --red-dim:   #ff4d6d18;
+      --bg:        #0a0f0d;
+      --surface:   #111815;
+      --surface2:  #1a211d;
+      --border:    #ffffff12;
+      --text:      #e8ede9;
+      --muted:     #6b7a6e;
+      --mono:      'DM Mono', monospace;
+      --sans:      'Sora', sans-serif;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* ── Top nav ── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-dot {
+      width: 8px; height: 8px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-user {
+      font-size: 13px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .nav-link {
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      border-color: #ffffff30;
+    }
+
+    /* ── Page layout ── */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 32px 80px;
+    }
+
+    /* ── Page header ── */
+    .page-header {
+      margin-bottom: 40px;
+    }
+
+    .page-header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      margin-bottom: 6px;
+    }
+
+    .page-header p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .upload-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 16px;
+      padding: 9px 18px;
+      background: var(--green);
+      color: #000;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      border-radius: 7px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .upload-btn:hover { opacity: 0.85; }
+
+    /* ── Stat cards ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 600;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+
+    .stat-value.green { color: var(--green); }
+    .stat-value.red   { color: var(--red); }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── Grid layout for charts + table ── */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 700px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 20px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+    }
+
+    /* ── Category bars ── */
+    .cat-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .cat-row { display: flex; flex-direction: column; gap: 5px; }
+
+    .cat-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+
+    .cat-name { color: var(--text); text-transform: capitalize; }
+
+    .cat-amount {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .cat-bar-bg {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .cat-bar-fill {
+      height: 100%;
+      background: var(--green);
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+
+    /* ── Transaction table ── */
+    .tx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .tx-table th {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      text-align: left;
+      padding: 0 12px 14px 0;
+      border-bottom: 1px solid var(--border);
+      font-weight: 400;
+    }
+
+    .tx-table td {
+      padding: 13px 12px 13px 0;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .tx-table tr:last-child td { border-bottom: none; }
+
+    .tx-table tr:hover td { background: var(--surface2); }
+
+    .tx-receipt {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tx-details {
+      max-width: 280px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+
+    .tx-date {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .tx-amount {
+      font-family: var(--mono);
+      font-size: 13px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .tx-amount.out { color: var(--red); }
+    .tx-amount.in  { color: var(--green); }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: var(--surface2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--muted);
+    }
+
+    .empty h3 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .empty p { font-size: 14px; margin-bottom: 24px; }
+
+    /* ── Pagination ── */
+    .pagination {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin-top: 24px;
+    }
+
+    .pagination a, .pagination span {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      text-decoration: none;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+
+    .pagination a:hover { color: var(--text); border-color: #ffffff30; }
+    .pagination span.current { color: var(--green); border-color: var(--green); }
+  </style>
+</head>
+<body>
+
+<!-- ── Navigation ── -->
+<nav>
+  <div class="nav-brand">
+    <div class="nav-dot"></div>
+    M-Pesa Analyzer
+  </div>
+  <div class="nav-right">
+    <span class="nav-user">{{ request.user.username }}</span>
+    <a href="{% url 'upload_statement' %}" class="nav-link">+ Upload</a>
+    <a href="{% url 'logout' %}" class="nav-link">Logout</a>
+  </div>
+</nav>
+
+<main>
+
+  {% if not transactions %}
+  <!-- ── Empty state ── -->
+  <div class="empty">
+    <h3>No transactions yet</h3>
+    <p>Upload your M-Pesa statement to see your spending breakdown.</p>
+    <a href="{% url 'upload' %}" class="upload-btn">↑ Upload Statement</a>
+  </div>
+
+  {% else %}
+
+  <!-- ── Page header ── -->
+  <div class="page-header">
+    <h1>Your spending overview</h1>
+    <p>{{ transactions.count }} transactions analyzed</p>
+    <a href="{% url 'upload_statement' %}" class="upload-btn">↑ Upload new statement</a>
+  </div>
+
+  <!-- ── Summary stats ── -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Total spent</div>
+      <div class="stat-value red">KES {{ total_spent|floatformat:0 }}</div>
+      <div class="stat-sub">across all transactions</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total received</div>
+      <div class="stat-value green">KES {{ total_received|floatformat:0 }}</div>
+      <div class="stat-sub">money in</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Transactions</div>
+      <div class="stat-value">{{ transactions.count }}</div>
+      <div class="stat-sub">total entries</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Current balance</div>
+      <div class="stat-value green">KES {{ latest_balance|floatformat:0 }}</div>
+      <div class="stat-sub">last recorded</div>
+    </div>
+  </div>
+
+  <!-- ── Charts row ── -->
+  <div class="grid-2">
+
+    <!-- Donut chart -->
+    <div class="card">
+      <div class="card-title">Spending by category</div>
+      <div class="chart-wrap">
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Category breakdown bars -->
+    <div class="card">
+      <div class="card-title">Category breakdown</div>
+      <div class="cat-list">
+        {% for cat in category_totals %}
+        <div class="cat-row">
+          <div class="cat-meta">
+            <span class="cat-name">{{ cat.category }}</span>
+            <span class="cat-amount">KES {{ cat.total|floatformat:0 }}</span>
+          </div>
+          <div class="cat-bar-bg">
+            <div class="cat-bar-fill" style="width: {{ cat.percent }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Line chart full width ── -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="card-title">Daily spending</div>
+    <div class="chart-wrap" style="height: 200px;">
+      <canvas id="lineChart"></canvas>
+    </div>
+  </div>
+
+  <!-- ── Transactions table ── -->
+  <div class="card">
+    <div class="card-title">Recent transactions</div>
+    <table class="tx-table">
+      <thead>
+        <tr>
+          <th>Receipt</th>
+          <th>Details</th>
+          <th>Category</th>
+          <th>Date</th>
+          <th style="text-align:right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in page_obj %}
+        <tr>
+          <td><span class="tx-receipt">{{ tx.receipt_no }}</span></td>
+          <td><span class="tx-details">{{ tx.details }}</span></td>
+          <td><span class="badge">{{ tx.category }}</span></td>
+          <td><span class="tx-date">{{ tx.transacted_at|date:"d M Y H:i" }}</span></td>
+          <td>
+            {% if tx.withdrawn %}
+              <span class="tx-amount out">− {{ tx.withdrawn }}</span>
+            {% elif tx.paid_in %}
+              <span class="tx-amount in">+ {{ tx.paid_in }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="pagination">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}">← Prev</a>
+      {% endif %}
+      <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}">Next →</a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+  </div>
+
+  {% endif %}
+</main>
+
+<!-- ── Charts ── -->
+{% if transactions %}
+<script>
+  // Data passed from Django view
+  const categoryLabels = {{ category_labels|safe }};
+  const categoryData   = {{ category_data|safe }};
+  const dailyLabels    = {{ daily_labels|safe }};
+  const dailyData      = {{ daily_data|safe }};
+
+  const COLORS = [
+    "#00c27a", "#ff4d6d", "#fbbf24", "#60a5fa",
+    "#a78bfa", "#f472b6", "#34d399", "#fb923c"
+  ];
+
+  // ── Donut chart ──
+  new Chart(document.getElementById("donutChart"), {
+    type: "doughnut",
+    data: {
+      labels: categoryLabels,
+      datasets: [{
+        data: categoryData,
+        backgroundColor: COLORS,
+        borderWidth: 0,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      cutout: "68%",
+      plugins: {
+        legend: {
+          position: "right",
+          labels: {
+            color: "#6b7a6e",
+            font: { family: "DM Mono", size: 11 },
+            padding: 14,
+            boxWidth: 10,
+            boxHeight: 10,
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` KES ${ctx.parsed.toLocaleString()}`
+          }
+        }
+      }
+    }
+  });
+
+  // ── Line chart ──
+  new Chart(document.getElementById("lineChart"), {
+    type: "line",
+    data: {
+      labels: dailyLabels,
+      datasets: [{
+        label: "Spent",
+        data: dailyData,
+        borderColor: "#00c27a",
+        backgroundColor: "#00c27a18",
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: "#00c27a",
+        fill: true,
+        tension: 0.4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` KES ${ctx.parsed.y.toLocaleString()}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: "#6b7a6e", font: { family: "DM Mono", size: 10 } },
+          grid:  { color: "#ffffff08" }
+        },
+        y: {
+          ticks: {
+            color: "#6b7a6e",
+            font: { family: "DM Mono", size: 10 },
+            callback: v => "KES " + v.toLocaleString()
+          },
+          grid: { color: "#ffffff08" }
+        }
+      }
+    }
+  });
+</script>
+{% endif %}
+
+</body>
+</html>

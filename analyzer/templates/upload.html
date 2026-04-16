@@ -1,0 +1,16 @@
+<!-- templates/upload.html -->
+<form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <label>M-Pesa Statement (PDF)</label>
+    <input type="file" name="statement" accept=".pdf" required>
+
+    <label>Phone Number (PDF password)</label>
+    <input type="password" name="phone_number" placeholder="07XXXXXXXX" required>
+
+    {% if error %}
+        <p style="color:red;">{{ error }}</p>
+    {% endif %}
+
+    <button type="submit">Upload & Analyze</button>
+</form>
